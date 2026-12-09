@@ -1519,23 +1519,79 @@ function toggleTramite(i){
   actualizarPanelPendientes()
 }
 
-// ── Panel de pendientes (col AJ vacía en el sheet) ─────────────
-// AJ = índice 35 (base 0)
-function filtrarPendientes(rows){
-  return rows.slice(1).reduce((acc,row)=>{
-    if(!row.some(c=>c)) return acc
-    let ix
-    if(row[1]?.trim()) ix={n:1,doc:9,fc:10,pq:14}
-    else if(row[17]?.trim()) ix={n:17,doc:25,fc:24,pq:14}
-    else return acc
-    const aj=(row[35]||'').trim().toUpperCase()
-    if(aj==='TRUE'||aj==='1'||aj==='✓'||aj==='SI'||aj==='SÍ') return acc  // tildado → ya procesado
-    const g=i=>(row[i]||'').trim()
-    const nombre=g(ix.n); if(!nombre) return acc
-    acc.push({nombre,doctor:g(ix.doc),fechaCirugia:g(ix.fc),
-      necesita_preq:g(ix.pq),key:nombre+'||'+g(ix.doc)})
-    return acc
-  },[])
+// ── Panel de pendientes: filas marcadas en ROJO en la planilla ──
+// El CSV no trae colores, así que leemos la vista HTML de la hoja
+// (htmlview/sheet), que trae las clases CSS de cada celda y los <span>
+// de texto parcialmente coloreado. Una fila es pendiente si alguna celda
+// tiene fondo rojo, o texto rojo (toda la celda o una parte).
+const SHEET_HTML_URL='https://docs.google.com/spreadsheets/d/1VYIarOpfCgqinj5Uy2dAYCSsx6c5GL9J7YbAYKvCbdk/htmlview/sheet?headers=true&gid=231824126'
+function _hexRGB(c){
+  const m=(c||'').trim().match(/^#([0-9a-f]{6})/i)
+  if(!m) return null
+  return [0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16)/255)
+}
+// Rojo: canal R alto y dominante, G≈B (excluye naranja/amarillo #ffd966, #ffe599)
+function _esRojo(c){
+  const v=_hexRGB(c); if(!v) return false
+  const [r,g,b]=v
+  return r>=0.7 && r-Math.max(g,b)>=0.15 && Math.abs(g-b)<=0.15
+}
+function _cssProp(st,prop){
+  const m=(st||'').match(new RegExp('(?:^|;)\\s*'+prop+'\\s*:\\s*([^;]+)','i'))
+  return m?m[1].trim():''
+}
+async function fetchPendientesHTML(){
+  let txt
+  try{const r=await fetch(SHEET_HTML_URL);if(!r.ok) throw 0;txt=await r.text()}
+  catch(e){const r=await fetch(PROXY+encodeURIComponent(SHEET_HTML_URL));txt=await r.text()}
+  return filtrarPendientesHTML(txt)
+}
+function filtrarPendientesHTML(txt){
+  // Estilos por clase: .ritz .waffle .s12{background-color:#...;color:#...}
+  const clases={}
+  for(const m of txt.matchAll(/\.ritz \.waffle \.(s\d+)\{([^}]*)\}/g))
+    clases[m[1]]={bg:_cssProp(m[2],'background-color'),fg:_cssProp(m[2],'color')}
+  const doc=new DOMParser().parseFromString(txt,'text/html')
+  const out=[]
+  doc.querySelectorAll('tbody tr').forEach(tr=>{
+    const th=tr.querySelector('th[id]')
+    const mr=th&&th.id.match(/R(\d+)$/)
+    if(!mr||mr[1]==='0') return             // fila 1 = encabezados
+    const celdas=[]; let rojo=false
+    tr.querySelectorAll('td').forEach(td=>{
+      const txtCel=(td.textContent||'').trim()
+      const cl=clases[td.className]||{}
+      const bg=_cssProp(td.getAttribute('style'),'background-color')||cl.bg
+      if(_esRojo(bg)) rojo=true
+      if(txtCel && _esRojo(cl.fg)) rojo=true
+      td.querySelectorAll('[style]').forEach(sp=>{
+        if((sp.textContent||'').trim() && _esRojo(_cssProp(sp.getAttribute('style'),'color'))) rojo=true
+      })
+      const span=parseInt(td.getAttribute('colspan')||'1',10)
+      celdas.push(txtCel); for(let k=1;k<span;k++) celdas.push('')
+    })
+    if(!rojo) return
+    const g=i=>(celdas[i]||'').trim()
+    const nombre=g(1); if(!nombre) return
+    out.push({nombre,doctor:g(9),fechaCirugia:g(10),fechaCarga:g(0),
+      necesita_preq:g(14),key:nombre+'||'+g(9)})
+  })
+  return ordenarPendientes(out)
+}
+// dd/mm/aa(aa) [hh:mm:ss] → timestamp (null si no se puede leer)
+function _tsFecha(s){
+  const m=(s||'').match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/)
+  if(!m) return null
+  let y=+m[3]; if(y<100) y+=2000
+  const t=new Date(y,+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)).getTime()
+  return isNaN(t)?null:t
+}
+// Orden: fecha de CX prevista (col K) más antigua primero; las que no
+// tienen fecha legible van al final. Desempate: fecha de carga (col A).
+function ordenarPendientes(lista){
+  const INF=Number.MAX_SAFE_INTEGER
+  return lista.map(x=>({...x,_tc:_tsFecha(x.fechaCirugia)??INF,_ta:_tsFecha(x.fechaCarga)??INF}))
+    .sort((a,b)=>a._tc-b._tc||a._ta-b._ta)
 }
 
 let _pendientes=[]
@@ -1550,12 +1606,17 @@ function _dibujarPendientes(filtro){
   const n=_pendientes.length
   // Si el contenedor ya existe solo actualizamos la lista interna
   const body=document.getElementById('a30lista')
-  if(body){body.innerHTML=_rowsPendientes(lista);return}
+  if(body){
+    body.innerHTML=_rowsPendientes(lista)
+    const cnt=document.getElementById('a30cnt')
+    if(cnt) cnt.textContent=`${n} pendiente${n!==1?'s':''}`
+    return
+  }
   wrap.innerHTML=`
     <div class="alerta30">
       <div class="alerta30-hdr" onclick="toggleAlerta30()">
         <div>
-          <div class="alerta30-tit">📋 Trámites pendientes (sin tilde en planilla)</div>
+          <div class="alerta30-tit">📋 Trámites pendientes (marcados en rojo en planilla)</div>
           <div class="alerta30-cnt" id="a30cnt">${n} pendiente${n!==1?'s':''}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
@@ -1588,6 +1649,7 @@ function _rowsPendientes(lista){
       <div class="a30-detalle">
         <span>👨‍⚕️ ${x.doctor||'—'}</span>
         ${x.fechaCirugia?`<span>🔪 CX: ${x.fechaCirugia}</span>`:''}
+        ${x.fechaCarga?`<span>📥 Carga: ${x.fechaCarga.split(' ')[0]}</span>`:''}
         ${x.necesita_preq?.toUpperCase()==='SI'?'<span style="color:#fbbf24">⚠️ Preq. pendiente</span>':''}
       </div>
     </div>`).join('')
@@ -1608,13 +1670,10 @@ async function refreshPendientes(){
   const btn=document.getElementById('a30refresh')
   if(btn){btn.disabled=true;btn.textContent='...'}
   try{
-    let txt
-    try{const r=await fetch(SHEET_URL);if(!r.ok) throw 0;txt=await r.text()}
-    catch(e){const r=await fetch(PROXY+encodeURIComponent(SHEET_URL));txt=await r.text()}
-    const rows=parseCSV(txt)
+    const lista=await fetchPendientesHTML()
     TRAMITES.clear()
-    renderPendientes(filtrarPendientes(rows))
-  }catch(e){toast('Error al actualizar')}
+    renderPendientes(lista)
+  }catch(e){toast('Error al actualizar pendientes');console.error(e)}
   if(btn){btn.disabled=false;btn.textContent='↻'}
 }
 
@@ -1633,80 +1692,6 @@ async function genPreq(i){
   }catch(e){toast('Error: '+(e.message||e));console.error(e)}
 }
 
-// ── Detección de CX nuevas ───────────────────────────────────────
-const CX_VISTAS_KEY = 'ceot-cx-vistas'
-
-function getCxVistas() {
-  try { return new Set(JSON.parse(localStorage.getItem(CX_VISTAS_KEY)||'[]')) } catch(e){ return new Set() }
-}
-function saveCxVistas(set) {
-  localStorage.setItem(CX_VISTAS_KEY, JSON.stringify([...set]))
-}
-
-function detectarNuevas(rows) {
-  const vistas = getCxVistas()
-  const esPrimeraVez = vistas.size === 0
-  const nuevas = []
-  const todasKeys = new Set()
-
-  rows.slice(1).forEach(row => {
-    if(!row.some(c=>c)) return
-    let ix
-    if(row[1]?.trim()) ix={n:1,doc:9,fc:10}
-    else if(row[17]?.trim()) ix={n:17,doc:25,fc:24}
-    else return
-    const g=i=>(row[i]||'').trim()
-    const nombre=g(ix.n); if(!nombre) return
-    const key = nombre+'||'+g(ix.doc)+'||'+g(ix.fc)
-    todasKeys.add(key)
-    if(!esPrimeraVez && !vistas.has(key))
-      nuevas.push({nombre, doctor:g(ix.doc), fecha:g(ix.fc), key})
-  })
-
-  saveCxVistas(todasKeys)
-  return nuevas
-}
-
-function mostrarNotifNuevas(nuevas) {
-  const existing = document.getElementById('notif-nuevas')
-  if(existing) existing.remove()
-  if(!nuevas.length) return
-  const div = document.createElement('div')
-  div.id = 'notif-nuevas'
-  div.style.cssText = 'margin:0 16px 12px;background:rgba(34,197,94,.1);border:.5px solid rgba(34,197,94,.3);border-radius:14px;overflow:hidden'
-  const titulo = nuevas.length === 1
-    ? `🆕 Nueva cirugía programada`
-    : `🆕 ${nuevas.length} cirugías nuevas`
-  div.innerHTML = `
-    <div style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="this.nextElementSibling.classList.toggle('open');this.querySelector('.nico').classList.toggle('open')">
-      <div>
-        <div style="font-size:12px;font-weight:700;color:#4ade80;letter-spacing:.3px">${titulo}</div>
-        <div style="font-size:11px;color:rgba(74,222,128,.6);margin-top:2px">Tap para ver el detalle</div>
-      </div>
-      <span class="nico" style="color:#4ade80;font-size:13px;transition:transform .2s">▼</span>
-    </div>
-    <div style="display:none;padding:2px 14px 12px" class="notif-body">
-      ${nuevas.map(x=>`
-        <div style="padding:8px 0;border-bottom:.5px solid rgba(255,255,255,.06)">
-          <div style="font-size:13px;font-weight:600;color:#4ade80">${x.nombre}</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:2px;display:flex;gap:10px;flex-wrap:wrap">
-            <span>👨‍⚕️ ${x.doctor||'—'}</span>
-            ${x.fecha?`<span>🔪 CX: ${x.fecha}</span>`:''}
-          </div>
-        </div>`).join('')}
-    </div>`
-  div.querySelector('.nico').style.cssText += ';display:inline-block'
-  // Insertar antes del panel de pendientes
-  const ref = document.getElementById('alerta30wrap')
-  ref.parentNode.insertBefore(div, ref)
-  // Auto-abrir si hay pocas
-  if(nuevas.length <= 3) {
-    div.querySelector('.notif-body').classList.add('open')
-    div.querySelector('.notif-body').style.display = 'block'
-    div.querySelector('.nico').style.transform = 'rotate(180deg)'
-  }
-}
-
 async function buscar(){
   const fecha=document.getElementById('iDate').value
   const nombre=document.getElementById('iNombre').value.trim()
@@ -1723,9 +1708,8 @@ async function buscar(){
     setEstado('')
     render(pac)
     renderParte(pac, nombre?null:fecha)
-    renderPendientes(filtrarPendientes(rows))
-    const nuevas = detectarNuevas(rows)
-    mostrarNotifNuevas(nuevas)
+    fetchPendientesHTML().then(renderPendientes)
+      .catch(e=>console.error('Pendientes:',e))
   }catch(e){setEstado('Error al descargar la planilla.');console.error(e)}
   btn.disabled=false
 }

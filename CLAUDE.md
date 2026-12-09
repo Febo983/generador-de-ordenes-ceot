@@ -36,6 +36,12 @@ planilla de Google Sheets. Se publica sola en GitHub Pages al hacer push a `mast
   actualizarlo. No tocarlo salvo que aparezca un bug reproducible ahí.
 - `esVacio(s)` trata `''`, `'-'` y `'no'` (case-insensitive) como vacío. Importante
   para decidir si una línea de orden se genera o no.
+- **Trámites pendientes** = filas con alguna celda en ROJO (fondo, texto completo o
+  parte del texto). El CSV no trae colores, así que el panel lee
+  `SHEET_HTML_URL` (`htmlview/sheet?gid=...`, tiene CORS para github.io) y parsea
+  las clases `.ritz .waffle .sN{...}` + `<span style=color>`. Rojo = R dominante y
+  G≈B (los amarillos/naranjas `#ffe599`, `#ffd966` NO cuentan). Orden: fecha CX
+  prevista (col K) ascendente, sin fecha al final, desempate por col A.
 - `esPresupuesto(entidad)`: si la columna ENTIDAD es `Particular`, `IOMA` o `PAMI`
   (normalizado), el paciente genera el formulario de presupuesto (GPI-FOR-001) en
   vez de las órdenes de honorarios.
