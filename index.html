@@ -650,55 +650,57 @@ function drawPage(doc, p, lineas, conFechaCirugia) {
   doc.setDrawColor(0); doc.setLineWidth(0.8*PT)
   doc.line(ML,2.05,MR,2.05)
 
-  doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(0)
+  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(0)
   doc.text('CENTRO MEDICO DE MAR DEL PLATA',CX,2.60,{align:'center'})
 
-  doc.setFont('helvetica','normal'); doc.setFontSize(8)
+  doc.setFont('helvetica','normal'); doc.setFontSize(10)
+  // Dato del paciente: 10pt; si no entra en la línea se achica (mín. 6pt) en vez de cortarse
+  const fit=(t,x,y)=>{let s=10;doc.setFontSize(s);while(s>6&&doc.getTextWidth(t)>MR-x-0.05){s-=0.5;doc.setFontSize(s)}doc.text(t,x,y);doc.setFontSize(10)}
   doc.text('Apellido',LBL,3.50)
 
   doc.text('y Nombre',LBL,3.92)
   const lw1=doc.getTextWidth('y Nombre'), vx1=LBL+lw1+0.28
-  doc.text((p.nombre||'').slice(0,45),vx1,3.87)
+  fit(p.nombre||'',vx1,3.87)
   doc.setLineWidth(0.4*PT); doc.line(vx1,3.92,MR,3.92)
 
   doc.setLineWidth(0.6*PT); doc.line(ML,4.37,MR,4.37)
 
-  doc.setFont('helvetica','normal'); doc.setFontSize(8)
+  doc.setFont('helvetica','normal'); doc.setFontSize(10)
   doc.text('Nro De Afiliado',LBL,4.87)
   const lw2=doc.getTextWidth('Nro De Afiliado'), vx2=LBL+lw2+0.28
-  doc.text((p.num||'').slice(0,30),vx2,4.82)
+  fit(p.num||'',vx2,4.82)
   doc.setLineWidth(0.4*PT); doc.line(vx2,4.87,MR,4.87)
 
   doc.text('Entidad',LBL,5.29)
   const lw3=doc.getTextWidth('Entidad'), vx3=LBL+lw3+0.28
-  doc.text((p.entidad||'').slice(0,40),vx3,5.24)
+  fit(p.entidad||'',vx3,5.24)
   doc.setLineWidth(0.4*PT); doc.line(vx3,5.29,MR,5.29)
 
-  doc.setFont('helvetica','normal'); doc.setFontSize(9)
+  doc.setFont('helvetica','normal'); doc.setFontSize(11)
   doc.text('Rp/',LBL,6.29)
 
-  doc.setFont('helvetica','normal'); doc.setFontSize(8)
-  let yc=6.87
+  doc.setFont('helvetica','normal'); doc.setFontSize(10)
+  let yc=6.95
   const _tx=LBL+0.35, _mw=MR-_tx-0.35
   for(const ln of lineas){
     if(ln&&String(ln).trim()){
       const wls=doc.splitTextToSize(String(ln).trim(),_mw)
-      wls.forEach(wl=>{doc.text(wl,_tx,yc);yc+=0.40})
+      wls.forEach(wl=>{doc.text(wl,_tx,yc);yc+=0.50})
     }
   }
 
-  doc.setFont('helvetica','normal'); doc.setFontSize(7)
+  doc.setFont('helvetica','normal'); doc.setFontSize(9)
   let ye
   if(p.sinDg){
     // orden desde captura: solo Rp/ + fecha, sin linea de diagnostico
-    ye=Math.max(19.63,yc+0.30)
+    ye=Math.max(19.40,yc+0.30)
   } else {
-    const dgY=Math.max(19.25,yc+0.30)
+    const dgY=Math.max(18.95,yc+0.30)
     const dgLines=doc.splitTextToSize('Dg: '+(p.diagnostico||''),MR-LBL-0.35)
-    dgLines.slice(0,5).forEach((l,i)=>doc.text(l,LBL,dgY+i*0.38))
-    ye=Math.max(19.63,dgY+dgLines.slice(0,5).length*0.38)
+    dgLines.slice(0,5).forEach((l,i)=>doc.text(l,LBL,dgY+i*0.42))
+    ye=Math.max(19.40,dgY+dgLines.slice(0,5).length*0.42)
   }
-  if(p.fecha_cirugia){doc.text('Fecha de cirugia: '+p.fecha_cirugia,LBL,ye);ye+=0.38}
+  if(p.fecha_cirugia){doc.text('Fecha de cirugia: '+p.fecha_cirugia,LBL,ye);ye+=0.42}
   doc.text('Fecha: '+fecha,LBL,ye)
 
   const sh=5.50, sw=5.50, sx=MR-sw
@@ -707,7 +709,7 @@ function drawPage(doc, p, lineas, conFechaCirugia) {
   else if(firma) addImgFit(doc,firma,'f_'+sKey,fx,3.00,fw,fh)
 
   doc.setDrawColor(0); doc.setLineWidth(0.6*PT); doc.line(ML,21.10,MR,21.10)
-  doc.setFont('helvetica','bold'); doc.setFontSize(5); doc.setTextColor(0)
+  doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(0)
   doc.text('CLÍNICA - TE: (0223) 499-2656  -  CONSULTORIOS - TE: (0223) 499-2606/2607',CX,21.55,{align:'center'})
 }
 
