@@ -34,7 +34,7 @@ html,body{min-height:100%;width:100%;overflow-x:hidden;background:var(--bg);colo
 
 .row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
 .row:last-child{margin-bottom:0}
-.row label{font-size:12px;color:var(--m);flex-shrink:0;min-width:56px}
+.row label{font-size:12px;color:var(--m);flex-shrink:0;min-width:78px}
 input[type=date]{flex:1;background:rgba(255,255,255,.05);border:.5px solid var(--b);
   border-radius:10px;padding:9px 12px;font-size:13px;color:var(--t);outline:none;
   -webkit-appearance:none;font-family:inherit}
@@ -44,6 +44,11 @@ input[type=text]{flex:1;background:rgba(255,255,255,.05);border:.5px solid var(-
   font-family:inherit}
 input[type=text]::placeholder{color:var(--m)}
 
+.sel-doc{flex:1;min-width:0;background:rgba(255,255,255,.05);border:.5px solid var(--b);
+  border-radius:10px;padding:9px 12px;font-size:13px;color:var(--t);outline:none;font-family:inherit;cursor:pointer}
+.sel-doc option{background:#1c1c1c;color:#fafafa}
+.lista-hdr{margin:0 16px 10px;font-size:12px;color:var(--m)}
+.lista-hdr b{color:var(--go)}
 .toggle{display:flex;background:rgba(255,255,255,.04);border-radius:10px;padding:3px;flex:1}
 .toggle button{flex:1;border:none;background:transparent;color:var(--m);font-size:12px;
   padding:7px;border-radius:8px;cursor:pointer;transition:all .15s;font-family:inherit}
@@ -218,7 +223,7 @@ html[data-theme="boceto"] .hdr-ico{background:var(--chalk);border:2px solid var(
 html[data-theme="boceto"] #saludo-juli{color:var(--m)}
 html[data-theme="boceto"] .card-title,html[data-theme="boceto"] .stats-sec-t,
 html[data-theme="boceto"] .stats-lbl{opacity:1}
-html[data-theme="boceto"] :is(input[type=date],input[type=text],select,textarea,.a30-search,.a30-doc,
+html[data-theme="boceto"] :is(input[type=date],input[type=text],select,.sel-doc,textarea,.a30-search,.a30-doc,
   .pw-inp,.preq-add input,.cap-f input,.cap-f select,.cap-f textarea){
   background:var(--chalk)!important;border:1.5px solid var(--ink)!important;color:var(--ink)}
 html[data-theme="boceto"] input[type=date]::-webkit-calendar-picker-indicator{filter:none;opacity:.7}
@@ -427,6 +432,10 @@ html[data-theme="boceto"] .tdot.active{border-color:#262421;box-shadow:0 0 0 2px
     <input type="text" id="iNombre" placeholder="Apellido o nombre..." autocomplete="off" autocorrect="off" spellcheck="false">
   </div>
   <div class="row">
+    <label>Profesional</label>
+    <select id="iDoctor" class="sel-doc" onchange="buscar()"><option value="">Todos</option></select>
+  </div>
+  <div class="row">
     <label>Modo</label>
     <div class="toggle">
       <button class="on" id="bCarga" onclick="setModo('carga')">Fecha carga</button>
@@ -529,6 +538,7 @@ const DIMS={}
 
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('iDate').value = todayISO()
+  llenarDoctores(null)
   preloadDims()
 })
 
@@ -609,7 +619,7 @@ function normStr(s) {
   return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
 }
 
-function filtrar(rows, fechaISO, nombreFiltro) {
+function filtrar(rows, fechaISO, nombreFiltro, docKey) {
   const nf=normStr(nombreFiltro||'')
   const hoyStr=new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'})
   return rows.slice(1).reduce((acc,row)=>{
@@ -625,6 +635,7 @@ function filtrar(rows, fechaISO, nombreFiltro) {
     }
     const nombre=g(ix.n); if(!nombre) return acc
     if(nf&&!normStr(nombre).includes(nf)) return acc
+    if(docKey&&normalizar(g(ix.doc))!==docKey) return acc
     const fechaEmision=modo==='cirugia'?hoyStr:((row[0]||'').split(' ')[0]||hoyStr)
     acc.push({nombre,entidad:g(ix.e),num:g(ix.nu),diagnostico:g(ix.d),
       material:g(ix.m),codi:g(ix.co),nun:g(ix.nun),dni:g(ix.dni),doctor:g(ix.doc),
@@ -635,6 +646,24 @@ function filtrar(rows, fechaISO, nombreFiltro) {
   },[])
 }
 
+// Profesionales para el filtro "Profesional": arranca con los conocidos
+// (SK) y se completa con los que aparecen en la planilla al descargarla.
+const DOC_LABEL={mazzola:'Mazzola',guilera:'Guilera',deganutti:'Deganutti',garmendia:'Garmendia',
+  bruni:'Bruni',bruna:'Bruna',trivellini:'Trivellini',perlasco:'Perlasco',corelich:'Corelich',
+  fisser:'Fisser',delacolina:'De la Colina',labayen:'Labayen',leon:'León',soule:'Soulé'}
+function llenarDoctores(rows){
+  const m={...DOC_LABEL}
+  if(rows) rows.slice(1).forEach(r=>{
+    const d=(r[9]||'').trim(); if(!d||!(r[1]||'').trim()) return
+    const k=normalizar(d); if(!m[k]) m[k]=d
+  })
+  const sel=document.getElementById('iDoctor'); if(!sel) return
+  const cur=sel.value
+  sel.innerHTML='<option value="">Todos</option>'+Object.entries(m)
+    .sort((a,b)=>a[1].localeCompare(b[1],'es'))
+    .map(([k,l])=>`<option value="${k}">${l.replace(/[<>&"]/g,'')}</option>`).join('')
+  sel.value=cur
+}
 const SK=['mazzola','guilera','deganutti','garmendia','bruni','bruna',
   'trivellini','perlasco','corelich','fisser','delacolina','labayen','leon','soule']
 
@@ -1855,6 +1884,7 @@ async function genPreq(i){
 async function buscar(){
   const fecha=document.getElementById('iDate').value
   const nombre=document.getElementById('iNombre').value.trim()
+  const docKey=document.getElementById('iDoctor').value
   const btn=document.getElementById('bBuscar')
   document.getElementById('lista').innerHTML=''
   btn.disabled=true; setEstado('Descargando planilla...',true)
@@ -1864,10 +1894,21 @@ async function buscar(){
     catch(e){const r=await fetch(PROXY+encodeURIComponent(SHEET_URL));txt=await r.text()}
     setEstado('Procesando...',true)
     const rows=parseCSV(txt)
-    const pac=filtrar(rows,nombre?null:fecha,nombre)
+    llenarDoctores(rows)
+    // Con profesional elegido se lista todo lo suyo (sin filtrar por fecha),
+    // lo más reciente primero.
+    const sinFecha=!!(nombre||docKey)
+    let pac=filtrar(rows,sinFecha?null:fecha,nombre,docKey)
+    if(docKey) pac=pac.reverse()
     setEstado('')
     render(pac)
-    renderParte(pac, nombre?null:fecha)
+    if(docKey&&pac.length){
+      const sel=document.getElementById('iDoctor')
+      const h=document.createElement('div'); h.className='lista-hdr'
+      h.innerHTML=`👨‍⚕️ <b>${sel.options[sel.selectedIndex].text}</b> · ${pac.length} paciente${pac.length!==1?'s':''} · más recientes primero`
+      document.getElementById('lista').prepend(h)
+    }
+    renderParte(pac, sinFecha?null:fecha)
     fetchPendientesHTML().then(renderPendientes)
       .catch(e=>console.error('Pendientes:',e))
   }catch(e){setEstado('Error al descargar la planilla.');console.error(e)}
