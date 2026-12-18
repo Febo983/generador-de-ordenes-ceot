@@ -169,6 +169,17 @@ input[type=text]::placeholder{color:var(--m)}
   border-bottom:.5px solid rgba(255,255,255,.07)}
 .a30-row:last-child{border-bottom:none}
 .a30-nombre{font-size:13px;font-weight:600;color:#fbbf24}
+.a30-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.a30-quitar{flex-shrink:0;background:rgba(239,68,68,.10);border:.5px solid rgba(239,68,68,.35);color:#f87171;
+  border-radius:7px;padding:3px 9px;font-size:11px;cursor:pointer;font-family:inherit}
+.a30-quitar.rest{background:rgba(34,197,94,.10);border-color:rgba(34,197,94,.35);color:#4ade80}
+.a30-obs{font-size:11.5px;color:var(--t,#e5e7eb);background:rgba(255,255,255,.04);border-left:2px solid #fbbf24;
+  padding:4px 8px;margin-top:4px;border-radius:0 6px 6px 0;white-space:pre-wrap}
+.a30-doc{width:100%;background:rgba(255,255,255,.05);border:.5px solid var(--b);color:var(--t);
+  border-radius:9px;padding:8px 10px;font-size:13px;font-family:inherit;margin-bottom:8px;cursor:pointer}
+.a30-doc option{color:#111}
+.a30-verq{display:block;margin:8px auto 2px;background:none;border:none;color:var(--m);font-size:11.5px;
+  text-decoration:underline;cursor:pointer;font-family:inherit}
 .a30-detalle{font-size:11px;color:var(--m);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
 .a30-dias{font-size:11px;font-weight:700;color:#f97316;background:rgba(249,115,22,.12);
   padding:2px 7px;border-radius:10px;display:inline-block;margin-top:2px}
@@ -1554,6 +1565,14 @@ function filtrarPendientesHTML(txt){
   for(const m of txt.matchAll(/\.ritz \.waffle \.(s\d+)\{([^}]*)\}/g))
     clases[m[1]]={bg:_cssProp(m[2],'background-color'),fg:_cssProp(m[2],'color')}
   const doc=new DOMParser().parseFromString(txt,'text/html')
+  // La vista HTML omite las columnas ocultas (hoy W..AL), así que la
+  // posición de una celda no es su número de columna. El encabezado trae
+  // <th id="...C38">AM</th>: armamos columna → posición desde ahí.
+  const pos={}
+  doc.querySelectorAll('thead th[id]').forEach((th,k)=>{
+    const mc=th.id.match(/C(\d+)$/); if(mc) pos[+mc[1]]=k
+  })
+  const col=n=>pos[n]??(Object.keys(pos).length?-1:n)
   const out=[]
   doc.querySelectorAll('tbody tr').forEach(tr=>{
     const th=tr.querySelector('th[id]')
@@ -1573,10 +1592,12 @@ function filtrarPendientesHTML(txt){
       celdas.push(txtCel); for(let k=1;k<span;k++) celdas.push('')
     })
     if(!rojo) return
-    const g=i=>(celdas[i]||'').trim()
+    const g=c=>(celdas[col(c)]||'').trim()
     const nombre=g(1); if(!nombre) return
     out.push({nombre,doctor:g(9),fechaCirugia:g(10),fechaCarga:g(0),
-      necesita_preq:g(14),key:nombre+'||'+g(9)})
+      necesita_preq:g(14),obs:g(38),             // col AM = OBSERVACIONES
+      key:nombre+'||'+g(9),
+      idq:[nombre,g(9),g(0)].map(_normStr).join('||')})
   })
   return ordenarPendientes(out)
 }
@@ -1597,21 +1618,51 @@ function ordenarPendientes(lista){
 }
 
 let _pendientes=[]
+// Pendientes quitados a mano ("✕ Quitar"): se guardan en este navegador.
+// Clave = paciente + doctor + fecha de carga, así una carga nueva del mismo
+// paciente vuelve a aparecer.
+const LS_QUITADOS='ceot-pend-quitados', LS_DOC='ceot-pend-doctor'
+function _quitados(){try{return JSON.parse(localStorage.getItem(LS_QUITADOS)||'{}')}catch(e){return {}}}
+function _guardarQuitados(q){localStorage.setItem(LS_QUITADOS,JSON.stringify(q))}
+let _verQuitados=false
+function _esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderPendientes(todos){
   _pendientes=todos
   _dibujarPendientes('')
 }
+// Profesionales presentes en la lista, agrupados por normalizar() para
+// unificar "Dr. Mazzola" / "MAZZOLA"; se muestra la variante más común.
+function _doctoresPendientes(){
+  const m={}
+  _pendientes.forEach(x=>{
+    if(!x.doctor) return
+    const k=normalizar(x.doctor)
+    m[k]=m[k]||{}; m[k][x.doctor]=(m[k][x.doctor]||0)+1
+  })
+  return Object.entries(m).map(([k,v])=>({k,label:Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0]}))
+    .sort((a,b)=>a.label.localeCompare(b.label,'es'))
+}
+function _docSel(){return localStorage.getItem(LS_DOC)||''}
+function _opcionesDoctor(){
+  const sel=_docSel()
+  return '<option value="">👨‍⚕️ Todos los profesionales</option>'+
+    _doctoresPendientes().map(d=>`<option value="${_esc(d.k)}"${d.k===sel?' selected':''}>${_esc(d.label)}</option>`).join('')
+}
+function filtrarDoctorPendientes(k){
+  if(k) localStorage.setItem(LS_DOC,k); else localStorage.removeItem(LS_DOC)
+  actualizarPanelPendientes()
+}
 function _dibujarPendientes(filtro){
   const wrap=document.getElementById('alerta30wrap')
-  const lista=_pendientesVisibles(filtro)
   if(!_pendientes.length){wrap.innerHTML='';return}
-  const n=_pendientes.length
-  // Si el contenedor ya existe solo actualizamos la lista interna
+  // Si el profesional guardado ya no tiene pendientes, volver a "Todos"
+  if(_docSel() && !_doctoresPendientes().some(d=>d.k===_docSel())) localStorage.removeItem(LS_DOC)
+  const lista=_pendientesVisibles(filtro)
   const body=document.getElementById('a30lista')
   if(body){
     body.innerHTML=_rowsPendientes(lista)
-    const cnt=document.getElementById('a30cnt')
-    if(cnt) cnt.textContent=`${n} pendiente${n!==1?'s':''}`
+    const sel=document.getElementById('a30doc'); if(sel) sel.innerHTML=_opcionesDoctor()
+    _actualizarContadores(lista)
     return
   }
   wrap.innerHTML=`
@@ -1619,7 +1670,7 @@ function _dibujarPendientes(filtro){
       <div class="alerta30-hdr" onclick="toggleAlerta30()">
         <div>
           <div class="alerta30-tit">📋 Trámites pendientes (marcados en rojo en planilla)</div>
-          <div class="alerta30-cnt" id="a30cnt">${n} pendiente${n!==1?'s':''}</div>
+          <div class="alerta30-cnt" id="a30cnt"></div>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
           <button id="a30refresh" onclick="event.stopPropagation();refreshPendientes()" title="Actualizar desde planilla" style="background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:rgba(255,255,255,.7);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit">↻</button>
@@ -1627,34 +1678,79 @@ function _dibujarPendientes(filtro){
         </div>
       </div>
       <div class="alerta30-body" id="a30body">
+        <select class="a30-doc" id="a30doc" onchange="filtrarDoctorPendientes(this.value)">${_opcionesDoctor()}</select>
         <input class="a30-search" type="text" id="a30input"
           placeholder="Buscar por apellido o nombre..."
           oninput="filtrarPanelPendientes(this.value)"
           autocomplete="off" autocorrect="off" spellcheck="false">
         <div id="a30lista">${_rowsPendientes(lista)}</div>
+        <button class="a30-verq" id="a30verq" onclick="toggleVerQuitados()"></button>
       </div>
     </div>`
+  _actualizarContadores(lista)
+}
+function _actualizarContadores(lista){
+  const n=_pendientesVisibles('',true).length
+  const cnt=document.getElementById('a30cnt')
+  if(cnt){
+    const doc=_docSel()?_doctoresPendientes().find(d=>d.k===_docSel()):null
+    cnt.textContent=`${n} pendiente${n!==1?'s':''}`+(doc?` · ${doc.label}`:'')
+  }
+  const q=_cantQuitados()
+  const b=document.getElementById('a30verq')
+  if(b){
+    b.style.display=q?'':'none'
+    b.textContent=_verQuitados?'← Volver a pendientes':`Ver quitados (${q})`
+  }
+}
+function _cantQuitados(){
+  const q=_quitados(), k=_docSel()
+  return _pendientes.filter(x=>q[x.idq]&&(!k||normalizar(x.doctor)===k)).length
 }
 function _normStr(s){
   return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
 }
-function _pendientesVisibles(filtro){
-  const f=_normStr(filtro)
-  const base=_pendientes.filter(x=>!TRAMITES.has(x.key))
+// soloActivos: para el contador, ignora el modo "ver quitados" y la búsqueda
+function _pendientesVisibles(filtro,soloActivos){
+  const f=_normStr(filtro), q=_quitados(), k=_docSel()
+  const verQ=_verQuitados&&!soloActivos
+  let base=_pendientes.filter(x=>!TRAMITES.has(x.key) && (verQ?!!q[x.idq]:!q[x.idq]))
+  if(k) base=base.filter(x=>normalizar(x.doctor)===k)
   return f?base.filter(x=>_normStr(x.nombre).includes(f)):base
 }
 function _rowsPendientes(lista){
-  if(!lista.length) return '<div style="font-size:12px;color:var(--m);padding:6px 0">Sin pendientes para esa búsqueda.</div>'
+  if(!lista.length) return `<div style="font-size:12px;color:var(--m);padding:6px 0">${_verQuitados?'No hay pendientes quitados.':'Sin pendientes para esa búsqueda.'}</div>`
   return lista.map(x=>`
     <div class="a30-row">
-      <div class="a30-nombre">${x.nombre}</div>
+      <div class="a30-top">
+        <div class="a30-nombre">${_esc(x.nombre)}</div>
+        ${_verQuitados
+          ?`<button class="a30-quitar rest" onclick="restaurarPendiente('${_esc(x.idq)}')" title="Volver a mostrar en pendientes">↺ Restaurar</button>`
+          :`<button class="a30-quitar" onclick="quitarPendiente('${_esc(x.idq)}')" title="Quitar de pendientes">✕ Quitar</button>`}
+      </div>
       <div class="a30-detalle">
-        <span>👨‍⚕️ ${x.doctor||'—'}</span>
-        ${x.fechaCirugia?`<span>🔪 CX: ${x.fechaCirugia}</span>`:''}
-        ${x.fechaCarga?`<span>📥 Carga: ${x.fechaCarga.split(' ')[0]}</span>`:''}
+        <span>👨‍⚕️ ${_esc(x.doctor)||'—'}</span>
+        ${x.fechaCirugia?`<span>🔪 CX: ${_esc(x.fechaCirugia)}</span>`:''}
+        ${x.fechaCarga?`<span>📥 Carga: ${_esc(x.fechaCarga.split(' ')[0])}</span>`:''}
         ${x.necesita_preq?.toUpperCase()==='SI'?'<span style="color:#fbbf24">⚠️ Preq. pendiente</span>':''}
       </div>
+      ${x.obs?`<div class="a30-obs">📝 ${_esc(x.obs)}</div>`:''}
     </div>`).join('')
+}
+function quitarPendiente(id){
+  const x=_pendientes.find(p=>p.idq===id); if(!x) return
+  if(!confirm(`¿Quitar a ${x.nombre} de los trámites pendientes?\n\n(Se puede restaurar desde "Ver quitados".)`)) return
+  const q=_quitados(); q[id]=Date.now(); _guardarQuitados(q)
+  actualizarPanelPendientes(); toast('Quitado de pendientes')
+}
+function restaurarPendiente(id){
+  const q=_quitados(); delete q[id]; _guardarQuitados(q)
+  if(!_cantQuitados()) _verQuitados=false
+  actualizarPanelPendientes(); toast('Restaurado en pendientes')
+}
+function toggleVerQuitados(){
+  _verQuitados=!_verQuitados
+  actualizarPanelPendientes()
 }
 function filtrarPanelPendientes(filtro){
   const el=document.getElementById('a30lista'); if(!el) return
