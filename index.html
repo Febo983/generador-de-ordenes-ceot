@@ -201,58 +201,64 @@ input[type=text]::placeholder{color:var(--m)}
 
 /* ── Tema "Boceto": blanco con contornos negros, estilo dibujo a línea ──
    Scope en html[...] porque los .tdot también llevan data-theme. */
-html[data-theme="boceto"]{--bg:#f6f4ef;--s:#fff;--b:#1a1a1a;--t:#1a1a1a;--m:#5f5f5f;
-  --or:#1a1a1a;--go:#1a1a1a;--ink:#1a1a1a;--sh:3px 3px 0 #1a1a1a;color-scheme:light}
-html[data-theme="boceto"] body{background:var(--bg)
-  radial-gradient(rgba(0,0,0,.05) 1px,transparent 1px) 0 0/14px 14px}
+html[data-theme="boceto"]{--bg:#e4dfd2;--s:#efebe1;--b:#262421;--t:#262421;--m:#625d55;
+  --or:#262421;--go:#262421;--ink:#262421;--sh:3px 3px 0 #262421;color-scheme:light;
+  --chalk:#efebe1;--chalk2:#e7e2d6;--wob:255px 14px 225px 14px/14px 225px 14px 255px;
+  font-family:'Patrick Hand','Comic Neue','Comic Sans MS','Chalkboard SE',cursive}
+html[data-theme="boceto"] body{font-family:inherit;font-size:105%;background:var(--bg)
+  radial-gradient(rgba(60,50,30,.07) 1px,transparent 1px) 0 0/14px 14px}
+html[data-theme="boceto"] :is(input,select,textarea,button){font-family:inherit!important}
+/* bordes "a mano": radios irregulares */
+html[data-theme="boceto"] :is(.card,.pcard,.parte-card,.stats-sec,.sdc,.pw-box,.alerta30,
+  .btn-main,.bpdf,.bwa,.bpreq,.btramite,.stats-btn-hdr,.hdr-ico){border-radius:var(--wob)!important}
 html[data-theme="boceto"] :is(.card,.pcard,.parte-card,.stats-sec,.sdc,.pw-box,.stile){
-  background:#fff;border:2px solid var(--ink)!important;box-shadow:var(--sh)}
-html[data-theme="boceto"] .pcard.done{background:#f1f8f1}
-html[data-theme="boceto"] .hdr-ico{background:#fff;border:2px solid var(--ink)}
+  background:var(--chalk);border:2px solid var(--ink)!important;box-shadow:var(--sh)}
+html[data-theme="boceto"] .pcard.done{background:#e3eadb}
+html[data-theme="boceto"] .hdr-ico{background:var(--chalk);border:2px solid var(--ink)}
 html[data-theme="boceto"] #saludo-juli{color:var(--m)}
 html[data-theme="boceto"] .card-title,html[data-theme="boceto"] .stats-sec-t,
 html[data-theme="boceto"] .stats-lbl{opacity:1}
 html[data-theme="boceto"] :is(input[type=date],input[type=text],select,textarea,.a30-search,.a30-doc,
   .pw-inp,.preq-add input,.cap-f input,.cap-f select,.cap-f textarea){
-  background:#fff!important;border:1.5px solid var(--ink)!important;color:var(--ink)}
+  background:var(--chalk)!important;border:1.5px solid var(--ink)!important;color:var(--ink)}
 html[data-theme="boceto"] input[type=date]::-webkit-calendar-picker-indicator{filter:none;opacity:.7}
-html[data-theme="boceto"] :is(select option,#statsDocFiltro option,.cap-f select option){background:#fff;color:#1a1a1a}
-html[data-theme="boceto"] .toggle{background:#fff;border:1.5px solid var(--ink)}
-html[data-theme="boceto"] .toggle button.on{background:var(--ink);color:#fff}
+html[data-theme="boceto"] :is(select option,#statsDocFiltro option,.cap-f select option){background:var(--chalk);color:#262421}
+html[data-theme="boceto"] .toggle{background:var(--chalk);border:1.5px solid var(--ink)}
+html[data-theme="boceto"] .toggle button.on{background:var(--ink);color:var(--chalk)}
 /* botones principales: blancos, contorno y sombra */
 html[data-theme="boceto"] :is(.btn-main,.bpdf,.parte-dl,.cap-dl,.pw-ok,.bpresu-dl){
-  background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:var(--sh)}
+  background:var(--chalk);color:var(--ink);border:2px solid var(--ink);box-shadow:var(--sh)}
 html[data-theme="boceto"] :is(.btn-main,.bpdf,.parte-dl,.cap-dl,.pw-ok):active{
   transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink);opacity:1}
 html[data-theme="boceto"] :is(.bwa,.bpreq,.btramite,.parte-ver,.bpreq-g,.bpresu-ver,.bpresu-wa,
   .cap-ver,.cap-lim,.cap-rpbtn button,.preq-add button,.pw-cancel,.stats-btn-hdr,.a30-quitar,[id=a30refresh]){
-  background:#fff!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important}
-html[data-theme="boceto"] .btramite.done{background:#e3f3e3!important;color:#166534!important;border-color:#166534!important}
+  background:var(--chalk)!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important}
+html[data-theme="boceto"] .btramite.done{background:#d8e6cf!important;color:#166534!important;border-color:#166534!important}
 html[data-theme="boceto"] .pcard.done .pn{color:#166534}
 html[data-theme="boceto"] .a30-row .a30-quitar{color:#b91c1c!important;border-color:#b91c1c!important}
 html[data-theme="boceto"] .a30-row .a30-quitar.rest{color:#166534!important;border-color:#166534!important}
-html[data-theme="boceto"] :is(.pt,.pfc,.os-pill){background:#fff;border:1px solid var(--ink);color:var(--ink)}
-html[data-theme="boceto"] .pb{background:var(--ink);color:#fff}
-html[data-theme="boceto"] :is(.preq-p,.presu-p){background:#fafafa;border:1.5px dashed var(--ink)}
-html[data-theme="boceto"] .preq-chip{background:#fff;border:1px solid var(--ink);color:var(--ink)}
-html[data-theme="boceto"] .cap-drop{border-color:var(--ink);background:#fff}
+html[data-theme="boceto"] :is(.pt,.pfc,.os-pill){background:var(--chalk);border:1px solid var(--ink);color:var(--ink)}
+html[data-theme="boceto"] .pb{background:var(--ink);color:var(--chalk)}
+html[data-theme="boceto"] :is(.preq-p,.presu-p){background:var(--chalk2);border:1.5px dashed var(--ink)}
+html[data-theme="boceto"] .preq-chip{background:var(--chalk);border:1px solid var(--ink);color:var(--ink)}
+html[data-theme="boceto"] .cap-drop{border-color:var(--ink);background:var(--chalk)}
 /* panel de pendientes */
 html[data-theme="boceto"] .alerta30{border:2px solid var(--ink);box-shadow:var(--sh)}
-html[data-theme="boceto"] .alerta30-hdr{background:#fff;border:none;border-bottom:2px solid var(--ink)}
-html[data-theme="boceto"] .alerta30-body{background:#fff;border:none}
+html[data-theme="boceto"] .alerta30-hdr{background:var(--chalk);border:none;border-bottom:2px solid var(--ink)}
+html[data-theme="boceto"] .alerta30-body{background:var(--chalk);border:none}
 html[data-theme="boceto"] :is(.alerta30-tit,.alerta30-ico,.a30-nombre){color:var(--ink)}
 html[data-theme="boceto"] .alerta30-cnt{color:var(--m)}
-html[data-theme="boceto"] .a30-row{border-bottom:1px solid #d6d3cc}
-html[data-theme="boceto"] .a30-obs{background:#f6f4ef;border-left-color:var(--ink)}
+html[data-theme="boceto"] .a30-row{border-bottom:1px solid #c9c3b5}
+html[data-theme="boceto"] .a30-obs{background:var(--chalk2);border-left-color:var(--ink)}
 html[data-theme="boceto"] [style*="#fbbf24"]{color:#a16207!important}
 /* estadísticas */
-html[data-theme="boceto"] :is(.rk-track,.bbg){background:#fff;border:1px solid var(--ink)}
-html[data-theme="boceto"] :is(.rk-am,.split-a){background:repeating-linear-gradient(45deg,#1a1a1a 0 2px,#fff 2px 5px)}
+html[data-theme="boceto"] :is(.rk-track,.bbg){background:var(--chalk);border:1px solid var(--ink)}
+html[data-theme="boceto"] :is(.rk-am,.split-a){background:repeating-linear-gradient(45deg,#262421 0 2px,var(--chalk) 2px 5px)}
 html[data-theme="boceto"] .bfill,html[data-theme="boceto"] .tbar,html[data-theme="boceto"] .tbar.curr{background:var(--ink)}
-html[data-theme="boceto"] .pw-ol{background:rgba(246,244,239,.85)}
-html[data-theme="boceto"] .toast{background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:var(--sh)}
-html[data-theme="boceto"] .tdot.active{border-color:#1a1a1a;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
-.tdot[data-theme="boceto"]{background:#fff;border-color:#1a1a1a}
+html[data-theme="boceto"] .pw-ol{background:rgba(228,223,210,.88)}
+html[data-theme="boceto"] .toast{background:var(--chalk);color:var(--ink);border:2px solid var(--ink);box-shadow:var(--sh)}
+html[data-theme="boceto"] .tdot.active{border-color:#262421;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.tdot[data-theme="boceto"]{background:#efebe1!important;border-color:#262421}
 
 /* ── Stats overlay ── */
 .stats-ol{position:fixed;inset:0;background:var(--bg);z-index:300;display:none;flex-direction:column;overflow-y:auto}
@@ -405,7 +411,7 @@ html[data-theme="boceto"] .tdot.active{border-color:#1a1a1a;box-shadow:0 0 0 2px
       <button class="tdot" data-theme="menta" style="background:#10b981" onclick="setTheme('menta')" title="Menta"></button>
       <button class="tdot" data-theme="melocoton" style="background:#f59e0b" onclick="setTheme('melocoton')" title="Melocotón"></button>
       <button class="tdot" data-theme="rosa" style="background:#f472b6" onclick="setTheme('rosa')" title="Rosa"></button>
-      <button class="tdot" data-theme="boceto" style="background:#fff" onclick="setTheme('boceto')" title="Boceto (blanco y negro)"></button>
+      <button class="tdot" data-theme="boceto" style="background:#efebe1" onclick="setTheme('boceto')" title="Boceto (blanco y negro)"></button>
     </div>
   </div>
 </div>
@@ -1868,13 +1874,22 @@ async function buscar(){
   btn.disabled=false
 }
 
+// Tipografía "dibujada" del tema Boceto: se carga solo si se usa ese tema
+function _fuenteBoceto(){
+  if(document.getElementById('fBoceto')) return
+  const l=document.createElement('link'); l.id='fBoceto'; l.rel='stylesheet'
+  l.href='https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap'
+  document.head.appendChild(l)
+}
 function setTheme(name) {
+  if(name==='boceto') _fuenteBoceto()
   document.documentElement.setAttribute('data-theme', name);
   localStorage.setItem('ceot-ord-tema', name);
   document.querySelectorAll('.tdot').forEach(d => d.classList.toggle('active', d.dataset.theme === name));
 }
 (function(){
   const t = localStorage.getItem('ceot-ord-tema') || '';
+  if(t==='boceto') _fuenteBoceto()
   document.documentElement.setAttribute('data-theme', t);
   document.addEventListener('DOMContentLoaded', () => setTheme(t));
 })();
