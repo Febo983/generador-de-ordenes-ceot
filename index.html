@@ -619,7 +619,7 @@ function normStr(s) {
   return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
 }
 
-function filtrar(rows, fechaISO, nombreFiltro, docKey) {
+function filtrar(rows, fechaISO, nombreFiltro, docK) {
   const nf=normStr(nombreFiltro||'')
   const hoyStr=new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'})
   return rows.slice(1).reduce((acc,row)=>{
@@ -635,7 +635,7 @@ function filtrar(rows, fechaISO, nombreFiltro, docKey) {
     }
     const nombre=g(ix.n); if(!nombre) return acc
     if(nf&&!normStr(nombre).includes(nf)) return acc
-    if(docKey&&normalizar(g(ix.doc))!==docKey) return acc
+    if(docK&&docKey(g(ix.doc))!==docK) return acc
     const fechaEmision=modo==='cirugia'?hoyStr:((row[0]||'').split(' ')[0]||hoyStr)
     acc.push({nombre,entidad:g(ix.e),num:g(ix.nu),diagnostico:g(ix.d),
       material:g(ix.m),codi:g(ix.co),nun:g(ix.nun),dni:g(ix.dni),doctor:g(ix.doc),
@@ -649,13 +649,17 @@ function filtrar(rows, fechaISO, nombreFiltro, docKey) {
 // Profesionales para el filtro "Profesional": arranca con los conocidos
 // (SK) y se completa con los que aparecen en la planilla al descargarla.
 const DOC_LABEL={mazzola:'Mazzola',guilera:'Guilera',deganutti:'Deganutti',garmendia:'Garmendia',
-  bruni:'Bruni',bruna:'Bruna',trivellini:'Trivellini',perlasco:'Perlasco',corelich:'Corelich',
+  bruni:'Bruni',trivellini:'Trivellini',perlasco:'Perlasco',corelich:'Corelich',
   fisser:'Fisser',delacolina:'De la Colina',labayen:'Labayen',leon:'León',soule:'Soulé'}
+// Clave de profesional para filtros: "Bruna" es un error de tipeo de Bruni
+// (mismo médico, mismo sello), así que se agrupa con él.
+const DOC_ALIAS={bruna:'bruni'}
+function docKey(d){const k=normalizar(d);return DOC_ALIAS[k]||k}
 function llenarDoctores(rows){
   const m={...DOC_LABEL}
   if(rows) rows.slice(1).forEach(r=>{
     const d=(r[9]||'').trim(); if(!d||!(r[1]||'').trim()) return
-    const k=normalizar(d); if(!m[k]) m[k]=d
+    const k=docKey(d); if(!m[k]) m[k]=d
   })
   const sel=document.getElementById('iDoctor'); if(!sel) return
   const cur=sel.value
@@ -1727,7 +1731,7 @@ function _doctoresPendientes(){
   const m={}
   _pendientes.forEach(x=>{
     if(!x.doctor) return
-    const k=normalizar(x.doctor)
+    const k=docKey(x.doctor)
     m[k]=m[k]||{}; m[k][x.doctor]=(m[k][x.doctor]||0)+1
   })
   return Object.entries(m).map(([k,v])=>({k,label:Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0]}))
@@ -1796,7 +1800,7 @@ function _actualizarContadores(lista){
 }
 function _cantQuitados(){
   const q=_quitados(), k=_docSel()
-  return _pendientes.filter(x=>q[x.idq]&&(!k||normalizar(x.doctor)===k)).length
+  return _pendientes.filter(x=>q[x.idq]&&(!k||docKey(x.doctor)===k)).length
 }
 function _normStr(s){
   return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
@@ -1806,7 +1810,7 @@ function _pendientesVisibles(filtro,soloActivos){
   const f=_normStr(filtro), q=_quitados(), k=_docSel()
   const verQ=_verQuitados&&!soloActivos
   let base=_pendientes.filter(x=>!TRAMITES.has(x.key) && (verQ?!!q[x.idq]:!q[x.idq]))
-  if(k) base=base.filter(x=>normalizar(x.doctor)===k)
+  if(k) base=base.filter(x=>docKey(x.doctor)===k)
   return f?base.filter(x=>_normStr(x.nombre).includes(f)):base
 }
 function _rowsPendientes(lista){
@@ -1884,7 +1888,7 @@ async function genPreq(i){
 async function buscar(){
   const fecha=document.getElementById('iDate').value
   const nombre=document.getElementById('iNombre').value.trim()
-  const docKey=document.getElementById('iDoctor').value
+  const docSel=document.getElementById('iDoctor').value
   const btn=document.getElementById('bBuscar')
   document.getElementById('lista').innerHTML=''
   btn.disabled=true; setEstado('Descargando planilla...',true)
@@ -1897,12 +1901,12 @@ async function buscar(){
     llenarDoctores(rows)
     // Con profesional elegido se lista todo lo suyo (sin filtrar por fecha),
     // lo más reciente primero.
-    const sinFecha=!!(nombre||docKey)
-    let pac=filtrar(rows,sinFecha?null:fecha,nombre,docKey)
-    if(docKey) pac=pac.reverse()
+    const sinFecha=!!(nombre||docSel)
+    let pac=filtrar(rows,sinFecha?null:fecha,nombre,docSel)
+    if(docSel) pac=pac.reverse()
     setEstado('')
     render(pac)
-    if(docKey&&pac.length){
+    if(docSel&&pac.length){
       const sel=document.getElementById('iDoctor')
       const h=document.createElement('div'); h.className='lista-hdr'
       h.innerHTML=`👨‍⚕️ <b>${sel.options[sel.selectedIndex].text}</b> · ${pac.length} paciente${pac.length!==1?'s':''} · más recientes primero`
