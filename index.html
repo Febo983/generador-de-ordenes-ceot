@@ -1674,10 +1674,19 @@ function filtrarPendientesHTML(txt){
   })
   const col=n=>pos[n]??(Object.keys(pos).length?-1:n)
   const out=[]
+  let posQ=-1          // posición de la columna "QUITADO DE PENDIENTES" (si existe)
   doc.querySelectorAll('tbody tr').forEach(tr=>{
     const th=tr.querySelector('th[id]')
     const mr=th&&th.id.match(/R(\d+)$/)
-    if(!mr||mr[1]==='0') return             // fila 1 = encabezados
+    if(!mr) return
+    if(mr[1]==='0'){                         // fila 1 = encabezados
+      const hs=[]; tr.querySelectorAll('td').forEach(td=>{
+        hs.push(_normStr((td.textContent||'').trim()))
+        for(let k=1;k<parseInt(td.getAttribute('colspan')||'1',10);k++) hs.push('')
+      })
+      posQ=hs.indexOf(_normStr(COL_QUITADO))
+      return
+    }
     const celdas=[]; let rojo=false
     tr.querySelectorAll('td').forEach(td=>{
       const txtCel=(td.textContent||'').trim()
@@ -1697,6 +1706,8 @@ function filtrarPendientesHTML(txt){
     out.push({nombre,doctor:g(9),fechaCirugia:g(10),fechaCarga:g(0),
       necesita_preq:g(14),obs:g(38),             // col AM = OBSERVACIONES
       key:nombre+'||'+g(9),
+      fila:+mr[1]+1,                         // fila real de la planilla (1 = encabezados)
+      quitadoPlanilla:posQ>=0?(celdas[posQ]||'').trim():'',
       idq:[nombre,g(9),g(0)].map(_normStr).join('||')})
   })
   return ordenarPendientes(out)
@@ -1718,16 +1729,47 @@ function ordenarPendientes(lista){
 }
 
 let _pendientes=[]
-// Pendientes quitados a mano ("✕ Quitar"): se guardan en este navegador.
-// Clave = paciente + doctor + fecha de carga, así una carga nueva del mismo
-// paciente vuelve a aparecer.
+// Pendientes quitados a mano ("✕ Quitar"): se guardan EN LA PLANILLA, en la
+// columna "QUITADO DE PENDIENTES", vía el Apps Script de apps-script/quitar.gs
+// (publicado como app web en QUITAR_URL), así vale para todos.
+// La vista HTML de la planilla tarda un rato en reflejar el cambio, así que
+// además se recuerda localmente unos minutos lo que se tocó desde acá.
+// Sin QUITAR_URL configurada, lo local es lo único que hay (como antes).
+const QUITAR_URL=''
+const COL_QUITADO='QUITADO DE PENDIENTES'
 const LS_QUITADOS='ceot-pend-quitados', LS_DOC='ceot-pend-doctor'
+const CACHE_LOCAL_MS=20*60*1000
 function _quitados(){try{return JSON.parse(localStorage.getItem(LS_QUITADOS)||'{}')}catch(e){return {}}}
 function _guardarQuitados(q){localStorage.setItem(LS_QUITADOS,JSON.stringify(q))}
+// Valor local: {t:timestamp,q:true|false}; versiones viejas guardaban solo el número.
+function _estaQuitado(x,q){
+  q=q||_quitados()
+  let l=q[x.idq]; if(typeof l==='number') l={t:l,q:true}
+  if(l && (!QUITAR_URL || Date.now()-l.t<CACHE_LOCAL_MS)) return l.q
+  return !!x.quitadoPlanilla
+}
+async function _enviarQuitado(x,accion){
+  if(!QUITAR_URL) return
+  // no-cors: Apps Script no devuelve CORS; el pedido llega igual (no se lee la respuesta)
+  await fetch(QUITAR_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},
+    body:JSON.stringify({accion,fila:x.fila,nombre:x.nombre})})
+}
+// Lo que se quitó antes en este navegador (formato viejo) se sube a la planilla.
+function _migrarQuitadosLocales(){
+  if(!QUITAR_URL) return
+  const q=_quitados(); let cambio=false
+  _pendientes.forEach(x=>{
+    if(typeof q[x.idq]!=='number') return
+    if(!x.quitadoPlanilla) _enviarQuitado(x,'quitar').catch(e=>console.error(e))
+    q[x.idq]={t:Date.now(),q:true}; cambio=true
+  })
+  if(cambio) _guardarQuitados(q)
+}
 let _verQuitados=false
 function _esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderPendientes(todos){
   _pendientes=todos
+  _migrarQuitadosLocales()
   _dibujarPendientes('')
 }
 // Profesionales presentes en la lista, agrupados por normalizar() para
@@ -1805,7 +1847,7 @@ function _actualizarContadores(lista){
 }
 function _cantQuitados(){
   const q=_quitados(), k=_docSel()
-  return _pendientes.filter(x=>q[x.idq]&&(!k||docKey(x.doctor)===k)).length
+  return _pendientes.filter(x=>_estaQuitado(x,q)&&(!k||docKey(x.doctor)===k)).length
 }
 function _normStr(s){
   return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
@@ -1814,7 +1856,7 @@ function _normStr(s){
 function _pendientesVisibles(filtro,soloActivos){
   const f=_normStr(filtro), q=_quitados(), k=_docSel()
   const verQ=_verQuitados&&!soloActivos
-  let base=_pendientes.filter(x=>!TRAMITES.has(x.key) && (verQ?!!q[x.idq]:!q[x.idq]))
+  let base=_pendientes.filter(x=>!TRAMITES.has(x.key) && (verQ===_estaQuitado(x,q)))
   if(k) base=base.filter(x=>docKey(x.doctor)===k)
   return f?base.filter(x=>_normStr(x.nombre).includes(f)):base
 }
@@ -1835,18 +1877,29 @@ function _rowsPendientes(lista){
         ${x.necesita_preq?.toUpperCase()==='SI'?'<span style="color:#fbbf24">⚠️ Preq. pendiente</span>':''}
       </div>
       ${x.obs?`<div class="a30-obs">📝 ${_esc(x.obs)}</div>`:''}
+      ${_verQuitados&&x.quitadoPlanilla?`<div class="a30-detalle"><span>🗂 ${_esc(x.quitadoPlanilla)}</span></div>`:''}
     </div>`).join('')
 }
 function quitarPendiente(id){
   const x=_pendientes.find(p=>p.idq===id); if(!x) return
   if(!confirm(`¿Quitar a ${x.nombre} de los trámites pendientes?\n\n(Se puede restaurar desde "Ver quitados".)`)) return
-  const q=_quitados(); q[id]=Date.now(); _guardarQuitados(q)
-  actualizarPanelPendientes(); toast('Quitado de pendientes')
+  _marcar(x,true)
 }
 function restaurarPendiente(id){
-  const q=_quitados(); delete q[id]; _guardarQuitados(q)
-  if(!_cantQuitados()) _verQuitados=false
-  actualizarPanelPendientes(); toast('Restaurado en pendientes')
+  const x=_pendientes.find(p=>p.idq===id); if(!x) return
+  _marcar(x,false)
+}
+async function _marcar(x,quitar){
+  const q=_quitados(); q[x.idq]={t:Date.now(),q:quitar}; _guardarQuitados(q)
+  if(!quitar && !_cantQuitados()) _verQuitados=false
+  actualizarPanelPendientes()
+  if(!QUITAR_URL){toast(quitar?'Quitado de pendientes':'Restaurado en pendientes');return}
+  try{
+    await _enviarQuitado(x,quitar?'quitar':'restaurar')
+    toast(quitar?'Quitado ✓ (guardado en la planilla)':'Restaurado ✓ (guardado en la planilla)')
+  }catch(e){
+    console.error(e); toast('⚠️ No se pudo guardar en la planilla')
+  }
 }
 function toggleVerQuitados(){
   _verQuitados=!_verQuitados
