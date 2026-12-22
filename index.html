@@ -397,9 +397,14 @@ html[data-theme="boceto"] .tdot.active{border-color:#262421;box-shadow:0 0 0 2px
 .cap-dl{background:var(--or);color:#fff}
 .cap-lim{flex:0 0 auto!important;background:rgba(255,255,255,.06);color:var(--m)}
 .cap-acc button:disabled{opacity:.4;cursor:default}
+/* Navidad (22/12/2026): del 1/12 al 6/1 el ícono del encabezado lleva gorro
+   navideño. La clase html.navidad la pone el script de abajo según la fecha. */
+html.navidad .hdr-ico{position:relative;overflow:visible}
+html.navidad .hdr-ico::before{content:"";position:absolute;left:-7px;top:-24px;width:44px;height:32px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 44' stroke='%23141414' stroke-width='2.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M8 34C14 16 26 6 40 8c8 1 12 8 12 16' fill='%23d9372b'/%3E%3Ccircle cx='52' cy='28' r='6' fill='%23fff'/%3E%3Crect x='4' y='31' width='46' height='10' rx='5' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat;rotate:-14deg;pointer-events:none}
 </style>
 </head>
 <body>
+<script>(function(){var d=new Date(),m=d.getMonth()+1;if(m===12||(m===1&&d.getDate()<=6))document.documentElement.classList.add("navidad");})();</script>
 
 <div class="hdr">
   <div class="hdr-ico">🏥</div>
